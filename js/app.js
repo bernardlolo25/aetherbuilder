@@ -217,8 +217,10 @@ class AetherApp {
 
     // Guaranteed View Router Dispatch
     if (this.viewMode === 'public') {
+      auth.clearAdminAuthSession();
       this.initPublicView();
     } else {
+      window.addEventListener('pagehide', () => auth.clearAdminAuthSession());
       this.initAdminView();
     }
   }
@@ -691,6 +693,9 @@ class AetherApp {
   async renderAdminStudio() {
     removeInitialLoader();
     if (auth && typeof auth.ensureSessionToken === 'function') { await auth.ensureSessionToken(); }
+    if (addonManager && addonManager._needsServerSync) {
+      addonManager.save(true).catch(() => {});
+    }
     document.body.innerHTML = `
       <div class="builder-shell">
         <!-- 1. Top Navigation Bar -->
@@ -1685,6 +1690,14 @@ class AetherApp {
           <span id="media-asset-count" style="font-size:0.8rem;color:var(--text-dim);">0 files</span>
         </div>
 
+        <div class="media-type-tabs" id="media-type-tabs">
+          <button type="button" class="media-type-tab active" data-type="all">All <span class="media-tab-count" data-count="all">0</span></button>
+          <button type="button" class="media-type-tab" data-type="images">🖼️ Images <span class="media-tab-count" data-count="images">0</span></button>
+          <button type="button" class="media-type-tab" data-type="videos">🎬 Videos <span class="media-tab-count" data-count="videos">0</span></button>
+          <button type="button" class="media-type-tab" data-type="docs">📄 Docs <span class="media-tab-count" data-count="docs">0</span></button>
+          <button type="button" class="media-type-tab" data-type="json">🧩 Templates / JSON <span class="media-tab-count" data-count="json">0</span></button>
+        </div>
+
         <div class="media-grid" id="media-grid">
           <div class="media-empty-state" id="media-empty-state">
             <div style="font-size:2.5rem;margin-bottom:10px;">📂</div>
@@ -1810,11 +1823,29 @@ class AetherApp {
       }
     });
 
+    this._mediaActiveTab = 'all';
+
+    // Category tabs filter
+    const tabsWrap = document.getElementById('media-type-tabs');
+    if (tabsWrap) {
+      tabsWrap.querySelectorAll('.media-type-tab').forEach(btn => {
+        btn.addEventListener('click', () => {
+          tabsWrap.querySelectorAll('.media-type-tab').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          this._mediaActiveTab = btn.dataset.type || 'all';
+          const searchVal = document.getElementById('media-search')?.value || '';
+          this.renderAssetGrid(_allAssets, searchVal, (asset) => {
+            setSelection(asset);
+          }, this._mediaActiveTab);
+        });
+      });
+    }
+
     // Search filter
     document.getElementById('media-search').addEventListener('input', (e) => {
       this.renderAssetGrid(_allAssets, e.target.value, (asset) => {
         setSelection(asset);
-      });
+      }, this._mediaActiveTab);
     });
 
     // Helper for instant media grid refresh after upload/delete
@@ -1824,7 +1855,7 @@ class AetherApp {
       const searchVal = document.getElementById('media-search')?.value || '';
       this.renderAssetGrid(assets, searchVal, (asset) => {
         setSelection(asset);
-      });
+      }, this._mediaActiveTab);
       if (assets.length > 0) {
         setSelection(assets[0]);
       } else {
@@ -1875,12 +1906,36 @@ class AetherApp {
     document.getElementById('media-asset-count').textContent = `${assets.length} files`;
   }
 
-  renderAssetGrid(assets, query, onSelect) {
+  getAssetTypeCategory(asset) {
+    const ext = String(asset?.ext || (asset?.name || '').split('.').pop() || '').toLowerCase();
+    if (['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg', 'ico', 'avif'].includes(ext)) return 'images';
+    if (['mp4', 'webm', 'ogg', 'mov'].includes(ext) || asset?.resource_type === 'video') return 'videos';
+    if (ext === 'json') return 'json';
+    return 'docs';
+  }
+
+  renderAssetGrid(assets, query, onSelect, typeFilter = this._mediaActiveTab || 'all') {
     const grid = document.getElementById('media-grid');
     const emptyState = document.getElementById('media-empty-state');
-    const filtered = query
-      ? assets.filter(a => a.name.toLowerCase().includes(query.toLowerCase()))
+
+    // Update category tab counts across all fetched assets
+    const counts = { all: assets.length, images: 0, videos: 0, docs: 0, json: 0 };
+    assets.forEach(a => {
+      const cat = this.getAssetTypeCategory(a);
+      if (counts[cat] !== undefined) counts[cat]++;
+    });
+    Object.entries(counts).forEach(([k, val]) => {
+      const badge = document.querySelector(`.media-tab-count[data-count="${k}"]`);
+      if (badge) badge.textContent = String(val);
+    });
+
+    const byType = (typeFilter && typeFilter !== 'all')
+      ? assets.filter(a => this.getAssetTypeCategory(a) === typeFilter)
       : assets;
+
+    const filtered = query
+      ? byType.filter(a => a.name.toLowerCase().includes(query.toLowerCase()))
+      : byType;
 
     document.getElementById('media-asset-count').textContent = `${filtered.length} file${filtered.length !== 1 ? 's' : ''}`;
 

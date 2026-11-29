@@ -2200,6 +2200,55 @@ body.sidebar-resizing-disabled .sidebar-resize-toggle:hover {
   flex-shrink: 0;
 }
 
+/* Media Library File-Type Tabs */
+.media-type-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 22px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: rgba(15, 23, 42, 0.45);
+  overflow-x: auto;
+  flex-shrink: 0;
+}
+
+.media-type-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+
+.media-type-tab:hover {
+  color: #fff;
+  background: rgba(99, 102, 241, 0.14);
+  border-color: rgba(99, 102, 241, 0.35);
+}
+
+.media-type-tab.active {
+  color: #fff;
+  background: rgba(99, 102, 241, 0.25);
+  border-color: rgba(99, 102, 241, 0.65);
+  box-shadow: 0 2px 8px rgba(99, 102, 241, 0.2);
+}
+
+.media-tab-count {
+  font-size: 0.68rem;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.28);
+  color: #cbd5e1;
+}
+
 .media-search-input {
   flex: 1;
   background: var(--bg-elevated);

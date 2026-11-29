@@ -156,9 +156,16 @@ export class Argon2Auth {
     }
   }
 
-  logout() {
+  clearAdminAuthSession() {
+    this._adminPass = '';
     this.setSession(false);
     sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+    const passInput = document.getElementById('admin-pass-input');
+    if (passInput) passInput.value = '';
+  }
+
+  logout() {
+    this.clearAdminAuthSession();
     window.location.reload();
   }
 
@@ -194,6 +201,7 @@ export class Argon2Auth {
         console.warn('verify_session fetch failed, continuing with local session:', e);
       }
       this.setSession(true);
+      this._adminPass = '';
       return { success: true, computeTime };
     } else {
       return { success: false, error: 'Incorrect password. Please try again.', computeTime };
@@ -301,7 +309,7 @@ export class Argon2Auth {
           <div style="display: flex; flex-direction: column; gap: 6px;">
             <label for="admin-pass-input" style="font-size: 0.8rem; font-weight: 600; color: #cbd5e1;">Password</label>
             <div style="position: relative; display: flex; align-items: center;">
-              <input type="password" id="admin-pass-input" placeholder="Enter password..." autocomplete="current-password" autofocus required
+              <input type="password" id="admin-pass-input" placeholder="Enter password..." autocomplete="off" autofocus required
                 style="width: 100%; padding: 11px 40px 11px 14px; font-size: 0.92rem; border-radius: 8px; border: 1px solid rgba(255,255,255,0.15); background: #1e293b; color: #ffffff; outline: none; transition: border-color 0.2s;" />
               <button type="button" id="toggle-pass-visibility-btn" style="position: absolute; right: 10px; background: none; border: none; color: #94a3b8; cursor: pointer; padding: 4px; font-size: 1rem; line-height: 1;" title="Toggle password visibility">
                 👁️
@@ -398,6 +406,7 @@ export class Argon2Auth {
       try {
         const res = await this.login(passInput.value);
         if (res.success) {
+          passInput.value = '';
           sessionStorage.removeItem(LOCKOUT_KEY);
           sessionStorage.removeItem(ATTEMPTS_KEY);
           if (lockoutTimer) clearInterval(lockoutTimer);

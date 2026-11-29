@@ -214,11 +214,21 @@ function merge_addons_json_content($dest, $incomingContent) {
         return $incomingContent;
     }
     $existingRaw = @file_get_contents($dest);
-    $existingList = $existingRaw ? @json_decode($existingRaw, true) : [];
-    $incomingList = @json_decode($incomingContent, true);
-
-    if (!is_array($existingList) || !is_array($incomingList)) {
+    if ($existingRaw === false || trim($existingRaw) === '') {
         return $incomingContent;
+    }
+    // Strip UTF-8 BOM if present so json_decode never fails silently
+    $existingRaw = preg_replace('/^\xEF\xBB\xBF/', '', $existingRaw);
+    $incomingClean = preg_replace('/^\xEF\xBB\xBF/', '', $incomingContent);
+
+    $existingList = @json_decode($existingRaw, true);
+    $incomingList = @json_decode($incomingClean, true);
+
+    if (!is_array($existingList)) {
+        return $incomingContent;
+    }
+    if (!is_array($incomingList)) {
+        return $existingRaw;
     }
 
     $mergedMap = [];
@@ -228,10 +238,19 @@ function merge_addons_json_content($dest, $incomingContent) {
             $mergedMap[$item['id']] = $item;
         }
     }
-    // 2. Add or update incoming official system addons
+    // 2. Add or update incoming official system addons ONLY if new or incoming version >= existing version
     foreach ($incomingList as $item) {
         if (!empty($item['id'])) {
-            $mergedMap[$item['id']] = $item;
+            $id = $item['id'];
+            if (!isset($mergedMap[$id])) {
+                $mergedMap[$id] = $item;
+            } else {
+                $existingVer = ltrim(trim((string)($mergedMap[$id]['version'] ?? '0.0.0')), 'vV');
+                $incomingVer = ltrim(trim((string)($item['version'] ?? '0.0.0')), 'vV');
+                if (version_compare($incomingVer, $existingVer, '>=')) {
+                    $mergedMap[$id] = $item;
+                }
+            }
         }
     }
     return json_encode(array_values($mergedMap), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);

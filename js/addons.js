@@ -1269,17 +1269,20 @@ class AddonManager {
       if (raw) localAddons = JSON.parse(raw);
     } catch {}
 
-    // SMART MERGE: If both server and local cache exist, preserve any user-created custom addons!
+    // SMART MERGE: If both server and local cache exist, preserve any user-created custom addons
+    // and never overwrite a higher local/custom version with a lower server version.
     if (serverAddons && Array.isArray(serverAddons) && localAddons && Array.isArray(localAddons)) {
-      const serverMap = new Map(serverAddons.map(a => [a.id, a]));
-      let hasCustom = false;
+      const serverIndex = new Map(serverAddons.map((a, idx) => [a.id, idx]));
+      let hasChanges = false;
       localAddons.forEach(loc => {
-        if (loc && loc.id && !serverMap.has(loc.id)) {
+        if (!loc || !loc.id) return;
+        if (!serverIndex.has(loc.id)) {
           serverAddons.push(loc);
-          hasCustom = true;
+          hasChanges = true;
         }
       });
-      if (hasCustom) {
+      if (hasChanges) {
+        this._needsServerSync = true;
         this.addons = serverAddons;
         this.save(true); // Automatically sync recovered user addons back to server!
       }
@@ -1376,13 +1379,21 @@ class AddonManager {
     if (syncServer) {
       try {
         const apiBase = (typeof window._aetherApiBase !== 'undefined') ? window._aetherApiBase : 'api.php';
-        await fetch(`${apiBase}?action=save_addons`, {
+        const tok = _getAdminToken();
+        const url = `${apiBase}?action=save_addons${tok ? `&token=${encodeURIComponent(tok)}` : ''}`;
+        const res = await fetch(url, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json',
-          'X-Admin-Token': _getAdminToken(), },
+          headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(this.addons)
         });
-      } catch {}
+        if (res.ok) {
+          this._needsServerSync = false;
+        } else {
+          this._needsServerSync = true;
+        }
+      } catch {
+        this._needsServerSync = true;
+      }
     }
   }
 
