@@ -60,7 +60,7 @@ export default async function handler(req, res) {
     if (action === 'get_config') {
       return sendJson(res, 200, {
         success: true,
-        version: '2.9.57',
+        version: '2.9.58',
         db: db.getInfo(),
         cloudinary: cloudinary.getConfig()
       });

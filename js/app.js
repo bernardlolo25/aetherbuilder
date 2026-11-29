@@ -1,4 +1,4 @@
-export const APP_VERSION = '2.9.56';
+export const APP_VERSION = '2.9.58';
 /**
  * AETHERBUILDER - APPLICATION ROOT & ROUTER
  * Coordinates Public vs. Admin Studio views, authentication gates, and Topbar tools.
@@ -1277,6 +1277,36 @@ class AetherApp {
                       <button type="button" id="btn-open-media-templates-site" class="btn btn-sm" style="font-size:0.75rem;padding:6px 10px;background:rgba(255,255,255,0.06);color:#cbd5e1;border:1px solid var(--border-subtle);border-radius:6px;cursor:pointer;">
                         📁 Browse Templates
                       </button>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Core Update Rollback Backups Limiter -->
+                <div class="prop-group" style="margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border-subtle);">
+                  <div style="font-weight: 700; font-size: 0.86rem; color: #f8fafc; margin-bottom: 6px; display: flex; align-items: center; gap: 6px;">
+                    <span>🔄</span> Update Rollback Backups
+                  </div>
+                  <div style="font-size: 0.72rem; color: var(--text-dim); margin-bottom: 10px; line-height: 1.4;">
+                    Limit how many previous core update ZIP backups are kept on the server (<code style="color:#a5b4fc;">data/backups/</code>) so storage doesn't pile up.
+                  </div>
+                  <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:center;">
+                    <div>
+                      <label class="prop-label" style="font-size:0.75rem;">Max Recoverable Versions</label>
+                      <select id="site-update-backup-limit-select" style="font-size:0.78rem;width:100%;">
+                        <option value="1">1 Version (Lowest Storage)</option>
+                        <option value="2">2 Versions</option>
+                        <option value="3" selected>3 Versions (Recommended)</option>
+                        <option value="5">5 Versions</option>
+                        <option value="10">10 Versions</option>
+                        <option value="0">Unlimited</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label class="prop-label" style="font-size:0.75rem;">Stored Update Backups</label>
+                      <div style="display:flex;align-items:center;gap:6px;">
+                        <span id="site-update-backup-count-badge" style="font-size:0.74rem;font-weight:700;padding:4px 8px;border-radius:6px;background:rgba(99,102,241,0.15);color:#a5b4fc;border:1px solid rgba(99,102,241,0.25);">Checking...</span>
+                        <button type="button" id="btn-prune-update-backups-now" class="btn btn-sm" style="font-size:0.7rem;padding:4px 8px;color:#fca5a5;background:rgba(239,68,68,0.12);border:1px solid rgba(239,68,68,0.25);border-radius:4px;cursor:pointer;" title="Delete oldest update backups beyond limit">🧹 Clean</button>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -4637,6 +4667,46 @@ git push -u origin main</textarea>
       state.setSiteSetting('templateAutosave', updated);
     };
 
+    // Update Rollback Backups Limiter Wiring
+    const uLimitSelect = document.getElementById('site-update-backup-limit-select');
+    const btnPruneUpdateBackups = document.getElementById('btn-prune-update-backups-now');
+    if (uLimitSelect) {
+      uLimitSelect.addEventListener('change', (e) => {
+        const val = parseInt(e.target.value, 10);
+        state.setSiteSetting('updateBackupLimit', isNaN(val) ? 3 : val);
+        this.refreshUpdateBackupsCounter();
+        this.canvas?.showToast(val === 0 ? 'Update backups set to Unlimited' : `Max recoverable update versions set to ${val}`, 'info');
+      });
+    }
+    if (btnPruneUpdateBackups) {
+      btnPruneUpdateBackups.addEventListener('click', async () => {
+        const limit = state.siteSettings?.updateBackupLimit ?? 3;
+        if (limit === 0) {
+          this.canvas?.showToast('Limit is set to Unlimited. Select a numeric limit first to clean old backups.', 'info');
+          return;
+        }
+        btnPruneUpdateBackups.disabled = true;
+        try {
+          const res = await fetch('api.php?action=prune_backups', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ max_backups: limit, admin_token: getAdminToken() })
+          });
+          const data = await res.json();
+          if (data.success) {
+            this.canvas?.showToast(data.deleted > 0 ? `🧹 Removed ${data.deleted} old update backup(s)` : '✅ Already within limit', 'success');
+            this.refreshUpdateBackupsCounter();
+          } else {
+            this.canvas?.showToast(data.error || 'Could not prune backups', 'error');
+          }
+        } catch (err) {
+          this.canvas?.showToast('Failed to prune update backups', 'error');
+        } finally {
+          btnPruneUpdateBackups.disabled = false;
+        }
+      });
+    }
+
     if (tAutosaveEnable) {
       tAutosaveEnable.addEventListener('change', (e) => {
         updateTemplateAutosaveSetting('enabled', e.target.checked);
@@ -4912,6 +4982,30 @@ git push -u origin main</textarea>
     } catch {}
   }
 
+  async refreshUpdateBackupsCounter() {
+    const badge = document.getElementById('site-update-backup-count-badge');
+    if (!badge) return;
+    try {
+      const res = await fetch('api.php?action=list_backups&_t=' + Date.now());
+      if (res.ok) {
+        const data = await res.json();
+        if (data.success && Array.isArray(data.backups)) {
+          const count = data.backups.length;
+          const totalBytes = data.backups.reduce((sum, b) => sum + (b.size || 0), 0);
+          const mb = (totalBytes / (1024 * 1024)).toFixed(1);
+          const limit = state.siteSettings?.updateBackupLimit ?? 3;
+          const limitLabel = limit === 0 ? '∞' : limit;
+          badge.textContent = `${count} / ${limitLabel} (${mb} MB)`;
+          const overLimit = limit > 0 && count > limit;
+          badge.style.color = overLimit ? '#fbbf24' : '#a5b4fc';
+          badge.style.borderColor = overLimit ? 'rgba(251,191,36,0.3)' : 'rgba(99,102,241,0.25)';
+        }
+      }
+    } catch {
+      badge.textContent = 'Serverless / N/A';
+    }
+  }
+
   updateGlobalBgPreview(bgConfig) {
     const previewWrap = document.getElementById('site-global-bg-preview-wrap');
     if (!previewWrap) return;
@@ -5006,6 +5100,10 @@ git push -u origin main</textarea>
     if (tLimitEl) tLimitEl.value = String(tCfg.maxBackups || 5);
 
     this.refreshTemplateBackupsCounter();
+
+    const uLimitEl = document.getElementById('site-update-backup-limit-select');
+    if (uLimitEl) uLimitEl.value = String(s.updateBackupLimit ?? 3);
+    this.refreshUpdateBackupsCounter();
 
     const cbEnableEl = document.getElementById('site-chatbot-enable');
     if (cbEnableEl) cbEnableEl.checked = cb.enabled !== false;
@@ -7970,6 +8068,7 @@ ${addonManager.getAllActiveJs()}
           body: JSON.stringify({
             download_url: manifest?.download_url || 'aetherbuilder-update.zip',
             backup: chkBackup ? chkBackup.checked : true,
+            max_backups: state.siteSettings?.updateBackupLimit ?? 3,
             admin_token: getAdminToken()
           })
         });
@@ -8068,6 +8167,7 @@ ${addonManager.getAllActiveJs()}
           body: JSON.stringify({
             download_url: 'aetherbuilder-update.zip',
             backup: true,
+            max_backups: state.siteSettings?.updateBackupLimit ?? 3,
             admin_token: getAdminToken()
           })
         });
@@ -8105,6 +8205,7 @@ ${addonManager.getAllActiveJs()}
       const formData = new FormData();
       formData.append('update_zip', selectedFile);
       formData.append('backup', '1');
+      formData.append('max_backups', String(state.siteSettings?.updateBackupLimit ?? 3));
       formData.append('admin_token', getAdminToken());
 
       try {

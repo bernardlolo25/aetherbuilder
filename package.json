@@ -1,7 +1,7 @@
 {
   "name": "aetherbuilder",
   "private": true,
-  "version": "2.9.57",
+  "version": "2.9.58",
   "type": "module",
   "scripts": {
     "build": "node -e \"console.log('AetherBuilder static files ready')\"",

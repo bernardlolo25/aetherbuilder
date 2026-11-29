@@ -1,7 +1,8 @@
 {
-    "version":  "2.9.57",
-    "release_date":  "2026-11-24",
+    "version":  "2.9.58",
+    "release_date":  "2026-11-29",
     "changelog":  [
+                      "v2.9.58: Added configurable Update Rollback Backups Limiter in Site Settings (auto-prunes oldest pre-update backup ZIPs in data/backups/ + manual Clean button) and synchronized APP_VERSION/AETHER_VERSION across index.html, js/app.js, and api.php",
                       "v2.9.57: Vercel Serverless Architecture & Pluggable Cloud Databases (Upstash Redis / Vercel KV & Supabase PostgreSQL) + Cloudinary Direct Media CDN integration (high-resolution images, transparent mascot WebM videos, signature generation, media library status & settings dialog)",
                       "v2.9.56: Interactive Guided Tour v2.5.2 with ttsReadTitle, async voice pre-warming, cascade speech race safety, cursor auto-hiding, and Accordion Mode ([🪗 1 Open] / [🪗 Multi]) for Inspector repeaters to eliminate long vertical scrolling",
                       "v2.9.55: AetherPOS Register & Terminal Add-on — full-screen touch register with 4 built-in themes (Midnight, Modern Light, Artisan Café, Classic Retail), dual-pane catalog & live ticket, instant change calculator, thermal receipt printing, and daily shift sales reports",

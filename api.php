@@ -76,7 +76,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 }
 
 // ── Path Setup ────────────────────────────────────────────────────────────────
-define('AETHER_VERSION', '2.9.56');
+define('AETHER_VERSION', '2.9.58');
 define('ROOT',        rtrim(__DIR__, '/\\'));
 define('DATA_DIR',    ROOT . '/data');
 define('UPLOADS_DIR', ROOT . '/assets/uploads');
@@ -237,7 +237,45 @@ function merge_addons_json_content($dest, $incomingContent) {
     return json_encode(array_values($mergedMap), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
 }
 
-function perform_core_update($zipFilePath, $createBackup = true) {
+function get_configured_update_backup_limit($override = null) {
+    if ($override !== null && $override !== '') {
+        return max(0, (int)$override);
+    }
+    $site = read_json_file(DATA_DIR . '/site.json', []);
+    if (isset($site['siteSettings']['updateBackupLimit'])) {
+        return max(0, (int)$site['siteSettings']['updateBackupLimit']);
+    }
+    return 3; // Default: keep last 3 recoverable update backups
+}
+
+function prune_old_backups($maxBackups = 3) {
+    $maxBackups = (int)$maxBackups;
+    if (!is_dir(BACKUPS_DIR)) {
+        return ['deleted' => 0, 'kept' => 0];
+    }
+    $zips = [];
+    foreach (scandir(BACKUPS_DIR) as $f) {
+        if ($f === '.' || $f === '..' || substr($f, -4) !== '.zip') continue;
+        $full = BACKUPS_DIR . '/' . $f;
+        if (!is_file($full)) continue;
+        $zips[] = ['path' => $full, 'mtime' => @filemtime($full) ?: 0];
+    }
+    usort($zips, function($a, $b) { return $b['mtime'] - $a['mtime']; });
+
+    if ($maxBackups <= 0) {
+        return ['deleted' => 0, 'kept' => count($zips)];
+    }
+
+    $deleted = 0;
+    for ($i = $maxBackups; $i < count($zips); $i++) {
+        if (@unlink($zips[$i]['path'])) {
+            $deleted++;
+        }
+    }
+    return ['deleted' => $deleted, 'kept' => min(count($zips), $maxBackups)];
+}
+
+function perform_core_update($zipFilePath, $createBackup = true, $maxBackups = null) {
     if (!class_exists('ZipArchive')) {
         return ['success' => false, 'error' => 'PHP ZipArchive extension is not enabled on this server.'];
     }
@@ -267,6 +305,10 @@ function perform_core_update($zipFilePath, $createBackup = true) {
             }
             $zipBackup->close();
             $backupFile = $backupName;
+
+            // Enforce recoverable update backup limit
+            $limit = get_configured_update_backup_limit($maxBackups);
+            prune_old_backups($limit);
         }
     }
 
@@ -2011,6 +2053,15 @@ if ($action === 'list_backups' && $method === 'GET') {
     send_json(200, ['success' => true, 'backups' => $backups]);
 }
 
+// ── POST: prune_backups ───────────────────────────────────────────────────────
+if ($action === 'prune_backups' && $method === 'POST') {
+    require_admin_token();
+    $body = @json_decode(get_request_body(), true) ?: [];
+    $limit = get_configured_update_backup_limit($body['max_backups'] ?? null);
+    $res = prune_old_backups($limit);
+    send_json(200, ['success' => true, 'deleted' => $res['deleted'], 'kept' => $res['kept'], 'limit' => $limit]);
+}
+
 // ── POST: apply_update ────────────────────────────────────────────────────────
 if ($action === 'apply_update' && $method === 'POST') {
     require_admin_token();
@@ -2097,7 +2148,8 @@ if ($action === 'apply_update' && $method === 'POST') {
         ]);
     }
 
-    $result = perform_core_update($tempZip, $createBackup);
+    $maxBackups = isset($body['max_backups']) ? (int)$body['max_backups'] : null;
+    $result = perform_core_update($tempZip, $createBackup, $maxBackups);
 
     // Clean up temporary and staged files
     @unlink($tempZip);
@@ -2127,7 +2179,8 @@ if ($action === 'upload_update_zip' && $method === 'POST') {
     }
 
     $createBackup = isset($_POST['backup']) ? ($_POST['backup'] === '1' || $_POST['backup'] === 'true') : true;
-    $result = perform_core_update($tempZip, $createBackup);
+    $maxBackups = isset($_POST['max_backups']) ? (int)$_POST['max_backups'] : null;
+    $result = perform_core_update($tempZip, $createBackup, $maxBackups);
 
     @unlink($tempZip);
     foreach (glob(DATA_DIR . '/temp_update_*.zip') ?: [] as $oldZip) {

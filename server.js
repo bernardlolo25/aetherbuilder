@@ -262,7 +262,7 @@ http.createServer(async (req, res) => {
       const cPreset = process.env.CLOUDINARY_UPLOAD_PRESET || '';
       return json(res, 200, {
         success: true,
-        version: '2.9.57',
+        version: '2.9.58',
         db: { provider: 'local-fs', connected: true, label: 'Local Dev Server (server.js)' },
         cloudinary: {
           enabled: Boolean(cCloud && (cSecret || cPreset)),
