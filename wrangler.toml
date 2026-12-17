@@ -25,7 +25,7 @@ CLOUDINARY_FOLDER = "aether-assets"
 [[d1_databases]]
 binding = "DB"
 database_name = "aetherbuilder-db"
-database_id = "YOUR_D1_DATABASE_ID"
+database_id = "4b0cca49-a128-477b-9cbc-a488fc209df0"
 
 # Optional: Cloudflare R2 Bucket for native media uploads (uncomment after creating bucket)
 # [[r2_buckets]]

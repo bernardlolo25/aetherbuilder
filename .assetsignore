@@ -2,6 +2,7 @@
 node_modules/
 .git/
 .github/
+.wrangler/
 src/
 api/
 backups/
@@ -21,6 +22,13 @@ public/assets/aistudio/*.zip
 *.sql
 server.js
 wrangler.toml
+vercel.json
+package.json
+tsconfig.json
+metadata.json
+bun.lock
+.gitignore
+.htaccess
 build_*.js
 patch_*.js
 clean_*.js
