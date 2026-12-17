@@ -12,8 +12,8 @@ run_worker_first = ["/api.php", "/api", "/api/*", "/r2/*"]
 [vars]
 APP_NAME = "AetherBuilder"
 CLOUDINARY_FOLDER = "aether-assets"
-# Optional public Cloudinary settings (or configure via Media Library > Cloudinary: Setup):
-# CLOUDINARY_CLOUD_NAME = ""
+CLOUDINARY_CLOUD_NAME = "nl6iaksp"
+# Optional unsigned upload preset (or configure via Media Library > Cloudinary: Setup):
 # CLOUDINARY_UPLOAD_PRESET = ""
 #
 # Sensitive secrets (set via: npx wrangler secret put <NAME>):
