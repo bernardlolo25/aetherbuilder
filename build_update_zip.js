@@ -36,6 +36,9 @@ const coreRootFiles = [
   'server.js',
   'package.json',
   'vercel.json',
+  'wrangler.toml',
+  '.assetsignore',
+  'schema.sql',
   '.env.example',
   'version.json',
   'favicon.png',
@@ -49,11 +52,15 @@ coreRootFiles.forEach(f => {
   if (fs.existsSync(p)) fs.copyFileSync(p, path.join(stageDir, f));
 });
 
-// 2. Core js, css, and api serverless modules
+// 2. Core js, css, api, and Cloudflare worker modules
 ['js', 'css', 'api'].forEach(d => {
   const p = path.join(rootDir, d);
   if (fs.existsSync(p)) copyRecursive(p, path.join(stageDir, d));
 });
+if (fs.existsSync(path.join(rootDir, 'src', 'worker.js'))) {
+  fs.mkdirSync(path.join(stageDir, 'src'), { recursive: true });
+  fs.copyFileSync(path.join(rootDir, 'src', 'worker.js'), path.join(stageDir, 'src', 'worker.js'));
+}
 
 // 3. Core data definitions (addons catalog, template catalog, and htaccess only)
 const stageData = path.join(stageDir, 'data');

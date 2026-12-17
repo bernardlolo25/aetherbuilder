@@ -525,6 +525,22 @@ export class BuilderCanvas {
         contentEl.innerHTML = `<div style="padding: 24px; color: #f87171; background: rgba(239,68,68,0.1); border: 1px dashed rgba(239,68,68,0.4); border-radius: 8px; font-family: monospace; font-size: 0.85rem;">⚠️ Failed to render widget "${sec.widgetType}": ${err.message}</div>`;
       }
 
+      // Google Modern Web / Core Web Vitals auto-enhancements on rendered media & links
+      contentEl.querySelectorAll('img').forEach(img => {
+        if (!img.hasAttribute('decoding')) img.setAttribute('decoding', 'async');
+        if (idx > 1 && !img.hasAttribute('loading')) {
+          img.setAttribute('loading', 'lazy');
+        } else if (idx <= 1 && !img.hasAttribute('loading') && !img.hasAttribute('fetchpriority')) {
+          img.setAttribute('fetchpriority', 'high');
+        }
+      });
+      contentEl.querySelectorAll('a[target="_blank"]').forEach(a => {
+        const rel = (a.getAttribute('rel') || '').toLowerCase();
+        if (!rel.includes('noopener')) {
+          a.setAttribute('rel', rel ? `${rel} noopener noreferrer` : 'noopener noreferrer');
+        }
+      });
+
       // Stamp data attributes for addon widgets (used by custom JS mounts)
       if (widgetDef.isAddon && widgetDef.addonId) {
         contentEl.setAttribute('data-addon-id', widgetDef.addonId);

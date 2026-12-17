@@ -1,0 +1,33 @@
+name = "aetherbuilder"
+main = "src/worker.js"
+compatibility_date = "2026-01-01"
+
+# Serve static frontend files (index.html, js/, css/, assets/, data/)
+# while routing /api.php and /api/* through the Worker first.
+[assets]
+directory = "."
+binding = "ASSETS"
+run_worker_first = ["/api.php", "/api", "/api/*", "/r2/*"]
+
+[vars]
+APP_NAME = "AetherBuilder"
+CLOUDINARY_FOLDER = "aether-assets"
+# Optional public Cloudinary settings (or configure via Media Library > Cloudinary: Setup):
+# CLOUDINARY_CLOUD_NAME = ""
+# CLOUDINARY_UPLOAD_PRESET = ""
+#
+# Sensitive secrets (set via: npx wrangler secret put <NAME>):
+#   npx wrangler secret put CLOUDINARY_API_KEY
+#   npx wrangler secret put CLOUDINARY_API_SECRET
+#   npx wrangler secret put GEMINI_API_KEY
+
+# Cloudflare D1 Database (Create with: npx wrangler d1 create aetherbuilder-db)
+[[d1_databases]]
+binding = "DB"
+database_name = "aetherbuilder-db"
+database_id = "YOUR_D1_DATABASE_ID"
+
+# Optional: Cloudflare R2 Bucket for native media uploads (uncomment after creating bucket)
+# [[r2_buckets]]
+# binding = "BUCKET"
+# bucket_name = "aetherbuilder-media"

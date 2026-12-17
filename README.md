@@ -59,6 +59,32 @@ Open [http://localhost:3000/index.html?view=admin](http://localhost:3000/index.h
 Upload all files including `api.php` and `.htaccess` to your `public_html` directory.
 PHP 7.4+ is supported with zero external dependencies.
 
+### 4. Cloudflare Workers + D1 (Serverless Edge + SQLite)
+AetherBuilder includes `wrangler.toml`, `src/worker.js`, `.assetsignore`, and `schema.sql` for zero-dependency Cloudflare Workers hosting with Static Assets and Cloudflare D1:
+
+1. **Create your D1 Database**:
+   ```bash
+   npx wrangler d1 create aetherbuilder-db
+   ```
+   Copy the returned `database_id` into `wrangler.toml`.
+
+2. **Initialize the Schema**:
+   ```bash
+   npx wrangler d1 execute aetherbuilder-db --remote --file=schema.sql
+   ```
+
+3. **(Optional) Set Cloudinary Secrets**:
+   ```bash
+   npx wrangler secret put CLOUDINARY_API_KEY
+   npx wrangler secret put CLOUDINARY_API_SECRET
+   ```
+   *(Or configure Cloudinary directly in the browser via **Media Library > Cloudinary: Setup**).*
+
+4. **Deploy to Cloudflare**:
+   ```bash
+   npx wrangler deploy
+   ```
+
 ---
 
 ## 🛠️ Environment Variables Reference

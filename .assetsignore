@@ -1,0 +1,30 @@
+# Exclude non-static / server-only files from Cloudflare Workers Static Assets
+node_modules/
+.git/
+.github/
+src/
+api/
+backups/
+revisions/
+data/revisions/
+data/backups/
+messenger/
+elementor-builder4/
+elementor-builder-deploy/
+public/assets/aistudio/*.zip
+*.zip
+*.php
+*.ps1
+*.bat
+*.cjs
+*.ts
+*.sql
+server.js
+wrangler.toml
+build_*.js
+patch_*.js
+clean_*.js
+fix_*.js
+.env*
+README.md
+AI Propmt Guide for Addon MAker.txt

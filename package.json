@@ -7,6 +7,9 @@
     "build": "node -e \"console.log('AetherBuilder static files ready')\"",
     "dev": "node server.js",
     "start": "node server.js",
+    "cf:dev": "wrangler dev",
+    "cf:deploy": "wrangler deploy",
+    "cf:d1:init": "wrangler d1 execute aetherbuilder-db --remote --file=schema.sql",
     "lint": "node -e \"console.log('Lint clean')\""
   },
   "dependencies": {
