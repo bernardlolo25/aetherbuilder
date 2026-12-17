@@ -139,8 +139,41 @@ export const cloudinary = {
       }
     } catch {}
 
-    // Combine and sort by modified date descending
+    // Combine D1/KV, Cloudinary Admin API, and local assets
     const combined = [...dbAssets];
+    const env = getCloudinaryEnv();
+    if (env.cloudName && env.apiKey && env.apiSecret) {
+      const authHeader = 'Basic ' + Buffer.from(`${env.apiKey}:${env.apiSecret}`).toString('base64');
+      await Promise.all(['image', 'video', 'raw'].map(async (resType) => {
+        try {
+          const apiUrl = `https://api.cloudinary.com/v1_1/${encodeURIComponent(env.cloudName)}/resources/${resType}/upload?max_results=100`;
+          const res = await fetch(apiUrl, { headers: { Authorization: authHeader } });
+          if (!res.ok) return;
+          const data = await res.json();
+          if (!Array.isArray(data.resources)) return;
+          for (const r of data.resources) {
+            const url = r.secure_url || r.url;
+            if (combined.some(a => a.url === url || (r.public_id && a.public_id === r.public_id))) continue;
+            const baseName = r.public_id ? r.public_id.split('/').pop() : 'asset';
+            const ext = (r.format || (baseName.includes('.') ? baseName.split('.').pop() : (resType === 'video' ? 'mp4' : 'webp'))).toLowerCase();
+            const fileName = baseName.toLowerCase().endsWith('.' + ext) ? baseName : `${baseName}.${ext}`;
+            combined.push({
+              name: fileName,
+              url,
+              size: r.bytes || 0,
+              ext,
+              width: r.width || null,
+              height: r.height || null,
+              resource_type: r.resource_type || resType,
+              public_id: r.public_id || '',
+              provider: 'cloudinary',
+              modified: r.created_at ? Math.floor(new Date(r.created_at).getTime() / 1000) : Math.floor(Date.now() / 1000)
+            });
+          }
+        } catch {}
+      }));
+    }
+
     for (const loc of localAssets) {
       if (!combined.some(a => a.name === loc.name || a.url === loc.url)) {
         combined.push(loc);

@@ -124,6 +124,49 @@ function getCloudinaryConfig(env) {
   };
 }
 
+async function fetchCloudinaryResources(env) {
+  const cloudName = env.CLOUDINARY_CLOUD_NAME || '';
+  const apiKey = env.CLOUDINARY_API_KEY || '';
+  const apiSecret = env.CLOUDINARY_API_SECRET || '';
+  if (!cloudName || !apiKey || !apiSecret) return [];
+
+  const authHeader = 'Basic ' + btoa(`${apiKey}:${apiSecret}`);
+  const resourceTypes = ['image', 'video', 'raw'];
+  const results = [];
+
+  await Promise.all(resourceTypes.map(async (resType) => {
+    try {
+      const apiUrl = `https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/resources/${resType}/upload?max_results=100`;
+      const res = await fetch(apiUrl, {
+        headers: { Authorization: authHeader }
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (!Array.isArray(data.resources)) return;
+      for (const r of data.resources) {
+        const baseName = r.public_id ? r.public_id.split('/').pop() : 'asset';
+        const ext = (r.format || (baseName.includes('.') ? baseName.split('.').pop() : (resType === 'video' ? 'mp4' : 'webp'))).toLowerCase();
+        const fileName = baseName.toLowerCase().endsWith('.' + ext) ? baseName : `${baseName}.${ext}`;
+        const modified = r.created_at ? Math.floor(new Date(r.created_at).getTime() / 1000) : Math.floor(Date.now() / 1000);
+        results.push({
+          name: fileName,
+          url: r.secure_url || r.url,
+          size: r.bytes || 0,
+          ext,
+          width: r.width || null,
+          height: r.height || null,
+          resource_type: r.resource_type || resType,
+          public_id: r.public_id || '',
+          provider: 'cloudinary',
+          modified
+        });
+      }
+    } catch {}
+  }));
+
+  return results;
+}
+
 // ── Main Worker Handler ─────────────────────────────────────────────────────
 export default {
   async fetch(request, env, ctx) {
@@ -266,6 +309,18 @@ export default {
         if (request.method === 'GET' && action === 'list_assets') {
           let assets = await dbGet(env, 'aether:assets', []);
           if (!Array.isArray(assets)) assets = [];
+          const cloudAssets = await fetchCloudinaryResources(env);
+          if (cloudAssets.length > 0) {
+            const seenUrls = new Set(assets.map(a => a.url));
+            const seenPids = new Set(assets.map(a => a.public_id).filter(Boolean));
+            for (const ca of cloudAssets) {
+              if (!seenUrls.has(ca.url) && (!ca.public_id || !seenPids.has(ca.public_id))) {
+                assets.push(ca);
+                seenUrls.add(ca.url);
+                if (ca.public_id) seenPids.add(ca.public_id);
+              }
+            }
+          }
           assets.sort((a, b) => (b.modified || 0) - (a.modified || 0));
           return jsonResponse({ success: true, assets });
         }
